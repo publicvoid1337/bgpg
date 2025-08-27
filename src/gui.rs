@@ -10,7 +10,10 @@ use ratatui::{
     DefaultTerminal, Frame,
 };
 
-use crate::{gpgme_backend::decrypt, AppState};
+use crate::{
+    gpgme_backend::{decrypt, verify},
+    AppState,
+};
 
 pub fn gui_run(mut terminal: DefaultTerminal, mut app_state: AppState) -> Result<()> {
     loop {
@@ -42,6 +45,9 @@ fn handle_key_main(key: KeyEvent, app_state: &mut AppState) -> bool {
             't' => app_state.text_area_focused = true,
             'd' => {
                 decrypt(app_state);
+            }
+            'v' => {
+                verify(app_state);
             }
             _ => {}
         },
