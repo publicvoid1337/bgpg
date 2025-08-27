@@ -12,7 +12,7 @@ use ratatui::{
 
 use crate::{
     gpgme_backend::{decrypt, verify},
-    AppState,
+    AppState, Focus,
 };
 
 pub fn gui_run(mut terminal: DefaultTerminal, mut app_state: AppState) -> Result<()> {
@@ -22,14 +22,18 @@ pub fn gui_run(mut terminal: DefaultTerminal, mut app_state: AppState) -> Result
 
         // Input handling
         if let Event::Key(key) = event::read()? {
-            if app_state.text_area_focused {
-                if handle_key_text_field(key, &mut app_state) {
-                    app_state.text_area_focused = false;
+            match app_state.current_focus {
+                Focus::Main => {
+                    if handle_key_main(key, &mut app_state) {
+                        break;
+                    }
                 }
-            } else {
-                if handle_key_main(key, &mut app_state) {
-                    break;
+                Focus::TextArea => {
+                    if handle_key_text_field(key, &mut app_state) {
+                        app_state.current_focus = Focus::Main;
+                    }
                 }
+                Focus::KeySelection => todo!(),
             }
         }
     }
@@ -42,7 +46,7 @@ fn handle_key_main(key: KeyEvent, app_state: &mut AppState) -> bool {
             return true;
         }
         event::KeyCode::Char(c) => match c {
-            't' => app_state.text_area_focused = true,
+            't' => app_state.current_focus = Focus::TextArea,
             'd' => {
                 decrypt(app_state);
             }
@@ -72,7 +76,7 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
         .margin(1)
         .areas(frame.area());
 
-    let text_area_border_color = if app_state.text_area_focused {
+    let text_area_border_color = if app_state.current_focus == Focus::TextArea {
         Color::Yellow
     } else {
         Color::White

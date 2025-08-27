@@ -7,7 +7,15 @@ use tui_textarea::TextArea;
 #[derive(Debug, Default)]
 struct AppState<'a> {
     text_area: TextArea<'a>,
-    text_area_focused: bool,
+    current_focus: Focus,
+}
+
+#[derive(Debug, Default, PartialEq)]
+enum Focus {
+    #[default]
+    Main,
+    TextArea,
+    KeySelection,
 }
 
 fn main() -> Result<()> {
@@ -17,7 +25,7 @@ fn main() -> Result<()> {
     let terminal = ratatui::init();
     let mut app_state = AppState {
         text_area: TextArea::default(),
-        text_area_focused: false,
+        current_focus: Focus::Main,
     };
     let result = gui::gui_run(terminal, app_state);
 
