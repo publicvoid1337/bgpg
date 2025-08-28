@@ -1,9 +1,10 @@
 use std::time::{Duration, SystemTime};
 
+use cli_clipboard::{ClipboardContext, ClipboardProvider};
 use color_eyre::{eyre::Result, owo_colors::OwoColorize};
 use gpgme::{Context, Protocol};
 use ratatui::{
-    crossterm::event::{self, Event, KeyEvent},
+    crossterm::event::{self, Event, KeyEvent, KeyModifiers},
     layout::{
         Constraint::{self, Fill, Percentage},
         Layout, Rect,
@@ -79,6 +80,17 @@ fn handle_key_text_field(key: KeyEvent, app_state: &mut AppState) -> bool {
     match key.code {
         event::KeyCode::Esc => {
             return true;
+        }
+        event::KeyCode::Char(c) => {
+            if key.modifiers.contains(KeyModifiers::CONTROL) {
+                match c {
+                    'c' => {
+                        let mut clipboard_ctx = ClipboardContext::new().unwrap();
+                        clipboard_ctx.set_contents(app_state.text_area.lines().join("\n"));
+                    }
+                    _ => {}
+                }
+            }
         }
         _ => {}
     }
