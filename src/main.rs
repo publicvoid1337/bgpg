@@ -15,6 +15,7 @@ struct AppState<'a> {
     current_focus: Focus,
     list_state: ListState,
     secret_key_list: Option<Vec<SelectionKey>>,
+    infostate: &'a str,
 }
 
 impl AppState<'_> {

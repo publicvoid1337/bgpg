@@ -4,7 +4,7 @@ use ratatui::{
     crossterm::event::{self, Event, KeyEvent},
     layout::{
         Constraint::{self, Fill, Percentage},
-        Layout,
+        Layout, Rect,
     },
     style::{Color, Modifier, Style, Stylize},
     symbols::line::VERTICAL,
@@ -111,17 +111,30 @@ fn handle_key_selection(key: KeyEvent, app_state: &mut AppState) -> bool {
 }
 
 fn render(frame: &mut Frame, app_state: &mut AppState) {
+    // Custom render configuration depending on current focus
+    let text_area_border_color;
+    match app_state.current_focus {
+        Focus::Main => {
+            text_area_border_color = Color::White;
+        }
+        Focus::TextArea => {
+            text_area_border_color = Color::Yellow;
+        }
+        Focus::KeySelection => {
+            text_area_border_color = Color::White;
+        }
+    }
+
+    // Application layout
     let [text_field_area, selection_area, info_text_area] =
         Layout::vertical([Percentage(70), Percentage(25), Fill(1)])
             .margin(1)
             .areas(frame.area());
+
+    // rework?
     app_state.text_area_width = text_field_area.width;
 
-    let text_area_border_color = if app_state.current_focus == Focus::TextArea {
-        Color::Yellow
-    } else {
-        Color::White
-    };
+    // Render text area
     app_state.text_area.set_block(
         Block::default()
             .borders(Borders::ALL)
@@ -131,24 +144,20 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
         .text_area
         .render(text_field_area, frame.buffer_mut());
 
-    Paragraph::new("t - focus terminal, d - decrypt, v - verify, e - encrypt")
-        .alignment(ratatui::layout::Alignment::Center)
-        .render(info_text_area, frame.buffer_mut());
+    // Render selection area
+    if app_state.current_focus == Focus::KeySelection {
+        let [inner_area] = Layout::vertical([Constraint::Fill(1)])
+            .margin(1)
+            .areas(selection_area);
 
-    if let Some(secret_keys) = &app_state.secret_key_list {
-        if app_state.current_focus != Focus::KeySelection {
-            return;
-        }
-
+        // Render block around keylist
         Block::bordered()
             .border_type(BorderType::Rounded)
             .border_style(Color::Yellow)
             .render(selection_area, frame.buffer_mut());
 
-        let [inner_area] = Layout::vertical([Constraint::Fill(1)])
-            .margin(1)
-            .areas(selection_area);
-
+        // Render key list
+        let secret_keys = app_state.secret_key_list.as_ref().unwrap();
         let selection_list = List::new(secret_keys.iter().map(|key| {
             let value = if key.selected {
                 Span::styled(
@@ -164,4 +173,9 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
 
         frame.render_stateful_widget(selection_list, inner_area, &mut app_state.list_state);
     }
+
+    // Render info text
+    Paragraph::new("t - focus terminal, d - decrypt, v - verify, e - encrypt")
+        .alignment(ratatui::layout::Alignment::Center)
+        .render(info_text_area, frame.buffer_mut());
 }
