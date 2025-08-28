@@ -1,9 +1,44 @@
 use std::error::Error;
 
-use gpgme::{Context, Data, Protocol};
+use gpgme::{Context, Data, Key, Protocol};
 use tui_textarea::TextArea;
 
 use crate::AppState;
+
+#[derive(Debug)]
+pub struct SelectionKey {
+    key: Key,
+    pub selected: bool,
+}
+
+impl ToString for SelectionKey {
+    fn to_string(&self) -> String {
+        // assumes key only has one user + unsafe
+        let user = self.key.user_ids().next().unwrap();
+
+        format!(
+            "{} {} [{}]",
+            user.name().unwrap_or("(no name)"),
+            user.email().unwrap_or("(no email)"),
+            self.key.fingerprint().unwrap()
+        )
+    }
+}
+
+pub fn init_secret_keys() -> Result<Vec<SelectionKey>, Box<dyn Error>> {
+    let mut ctx = Context::from_protocol(Protocol::OpenPgp)?;
+    ctx.set_armor(true);
+
+    let mut out: Vec<SelectionKey> = Vec::new();
+    for key in ctx.secret_keys()? {
+        out.push(SelectionKey {
+            key: key?,
+            selected: false,
+        });
+    }
+
+    Ok(out)
+}
 
 pub fn decrypt(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
     let mut ctx = Context::from_protocol(Protocol::OpenPgp)?;

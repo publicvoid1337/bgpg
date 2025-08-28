@@ -1,17 +1,19 @@
 use color_eyre::{eyre::Result, owo_colors::OwoColorize};
+use gpgme::{Context, Protocol};
 use ratatui::{
     crossterm::event::{self, Event, KeyEvent},
     layout::{
         Constraint::{Fill, Percentage},
         Layout,
     },
-    style::{Color, Style},
-    widgets::{Block, Borders, Paragraph, Widget},
+    style::{Color, Modifier, Style, Stylize},
+    text::{Span, ToSpan},
+    widgets::{Block, Borders, List, ListItem, Paragraph, Widget},
     DefaultTerminal, Frame,
 };
 
 use crate::{
-    gpgme_backend::{decrypt, verify},
+    gpgme_backend::{decrypt, init_secret_keys, verify},
     AppState, Focus,
 };
 
@@ -33,7 +35,11 @@ pub fn gui_run(mut terminal: DefaultTerminal, mut app_state: AppState) -> Result
                         app_state.current_focus = Focus::Main;
                     }
                 }
-                Focus::KeySelection => todo!(),
+                Focus::KeySelection => {
+                    if handle_key_selection(key, &mut app_state) {
+                        app_state.current_focus = Focus::Main;
+                    }
+                }
             }
         }
     }
@@ -53,6 +59,12 @@ fn handle_key_main(key: KeyEvent, app_state: &mut AppState) -> bool {
             'v' => {
                 verify(app_state);
             }
+            'e' => {
+                app_state.current_focus = Focus::KeySelection;
+                if let Ok(key_list) = init_secret_keys() {
+                    app_state.secret_key_list = Some(key_list);
+                }
+            }
             _ => {}
         },
         _ => {}
@@ -71,6 +83,29 @@ fn handle_key_text_field(key: KeyEvent, app_state: &mut AppState) -> bool {
     false
 }
 
+fn handle_key_selection(key: KeyEvent, app_state: &mut AppState) -> bool {
+    match key.code {
+        event::KeyCode::Esc => {
+            return true;
+        }
+        event::KeyCode::Down => {
+            app_state.list_state.select_next();
+        }
+        event::KeyCode::Up => {
+            app_state.list_state.select_previous();
+        }
+        event::KeyCode::Enter => {
+            if let Some(index) = app_state.list_state.selected() {
+                if let Some(key) = app_state.secret_key_list.as_mut().unwrap().get_mut(index) {
+                    key.selected = !key.selected;
+                }
+            }
+        }
+        _ => {}
+    }
+    false
+}
+
 fn render(frame: &mut Frame, app_state: &mut AppState) {
     let [text_field_area, misc_area] = Layout::vertical([Percentage(70), Fill(1)])
         .margin(1)
@@ -86,11 +121,27 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
             .borders(Borders::ALL)
             .border_style(text_area_border_color),
     );
-
     app_state
         .text_area
         .render(text_field_area, frame.buffer_mut());
 
     Paragraph::new("t - focus terminal, d - decrypt, v - verify")
         .render(misc_area, frame.buffer_mut());
+
+    if let Some(secret_keys) = &app_state.secret_key_list {
+        let selection_list = List::new(secret_keys.iter().map(|key| {
+            let value = if key.selected {
+                Span::styled(
+                    key.to_string(),
+                    Style::default().add_modifier(Modifier::UNDERLINED),
+                )
+            } else {
+                Span::raw(key.to_string())
+            };
+            ListItem::new(value)
+        }))
+        .highlight_symbol("> ");
+
+        frame.render_stateful_widget(selection_list, misc_area, &mut app_state.list_state);
+    }
 }
