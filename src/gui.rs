@@ -13,7 +13,7 @@ use ratatui::{
 };
 
 use crate::{
-    gpgme_backend::{decrypt, init_secret_keys, verify},
+    gpgme_backend::{decrypt, encrypt, init_secret_keys, verify},
     AppState, Focus,
 };
 
@@ -101,6 +101,9 @@ fn handle_key_selection(key: KeyEvent, app_state: &mut AppState) -> bool {
                 }
             }
         }
+        event::KeyCode::Char('f') => {
+            encrypt(app_state);
+        }
         _ => {}
     }
     false
@@ -110,6 +113,7 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
     let [text_field_area, misc_area] = Layout::vertical([Percentage(70), Fill(1)])
         .margin(1)
         .areas(frame.area());
+    app_state.text_area_width = text_field_area.width;
 
     let text_area_border_color = if app_state.current_focus == Focus::TextArea {
         Color::Yellow

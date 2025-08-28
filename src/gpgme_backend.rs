@@ -7,7 +7,7 @@ use crate::AppState;
 
 #[derive(Debug)]
 pub struct SelectionKey {
-    key: Key,
+    pub key: Key,
     pub selected: bool,
 }
 
@@ -69,5 +69,30 @@ pub fn verify(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
 }
 
 pub fn encrypt(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
+    let mut ctx = Context::from_protocol(Protocol::OpenPgp)?;
+    ctx.set_armor(true);
+
+    if let Some(keys) = app_state.get_selected_secret_keys() {
+        if let Some(key) = keys.into_iter().next() {
+            let plain = Data::from_bytes(app_state.text_area.lines().join("\n"))?;
+            let mut cipher = Vec::new();
+
+            ctx.encrypt(Some(key), plain, &mut cipher)?;
+            app_state.text_area = TextArea::from(
+                cipher
+                    .chunks((app_state.text_area_width - 4).into())
+                    .map(|chunk| std::str::from_utf8(chunk).unwrap())
+                    .collect::<Vec<_>>(),
+            );
+
+            //app_state.text_area = TextArea::from([String::from_utf8_lossy(&cipher)]);
+            return Ok(());
+        } else {
+            //  No key slected
+            todo!()
+        }
+    }
+
+    // No secret key list
     todo!()
 }
