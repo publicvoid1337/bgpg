@@ -1,6 +1,8 @@
 mod gpgme_backend;
 mod gui;
 
+use std::time::SystemTime;
+
 use color_eyre::eyre::Result;
 use gpgme::Key;
 use ratatui::widgets::ListState;
@@ -15,6 +17,7 @@ struct AppState<'a> {
     current_focus: Focus,
     list_state: ListState,
     secret_key_list: Option<Vec<SelectionKey>>,
+    error_msg: Option<(&'a str, SystemTime)>,
 }
 
 impl AppState<'_> {

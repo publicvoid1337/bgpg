@@ -1,3 +1,5 @@
+use std::time::{Duration, SystemTime};
+
 use color_eyre::{eyre::Result, owo_colors::OwoColorize};
 use gpgme::{Context, Protocol};
 use ratatui::{
@@ -103,7 +105,12 @@ fn handle_key_selection(key: KeyEvent, app_state: &mut AppState) -> bool {
             }
         }
         event::KeyCode::Char('f') => {
+            if app_state.get_selected_secret_keys().unwrap().len() != 1 {
+                app_state.error_msg = Some(("Select exactly 1 secret key!", SystemTime::now()));
+                return false;
+            }
             encrypt(app_state);
+            return true;
         }
         _ => {}
     }
@@ -112,7 +119,8 @@ fn handle_key_selection(key: KeyEvent, app_state: &mut AppState) -> bool {
 
 fn render(frame: &mut Frame, app_state: &mut AppState) {
     // Custom render configuration depending on current focus
-    let (text_area_border_color, info_text);
+    let text_area_border_color;
+    let mut info_text;
     match app_state.current_focus {
         Focus::Main => {
             text_area_border_color = Color::White;
@@ -179,7 +187,17 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
     }
 
     // Render info text
+    let mut info_text_color = Color::White;
+    if let Some((error_text, error_time)) = app_state.error_msg {
+        if SystemTime::now() < error_time.checked_add(Duration::from_secs(2)).unwrap() {
+            info_text = error_text;
+            info_text_color = Color::LightRed;
+        } else {
+            app_state.error_msg = None;
+        }
+    }
     Paragraph::new(info_text)
         .alignment(ratatui::layout::Alignment::Center)
+        .fg(info_text_color)
         .render(info_text_area, frame.buffer_mut());
 }
