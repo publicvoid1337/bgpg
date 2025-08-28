@@ -15,6 +15,7 @@ use ratatui::{
     widgets::{Block, BorderType, Borders, List, ListItem, Paragraph, Widget},
     DefaultTerminal, Frame,
 };
+use tui_textarea::TextArea;
 
 use crate::{
     gpgme_backend::{decrypt, encrypt, init_secret_keys, verify},
@@ -87,6 +88,16 @@ fn handle_key_text_field(key: KeyEvent, app_state: &mut AppState) -> bool {
                     'c' => {
                         let mut clipboard_ctx = ClipboardContext::new().unwrap();
                         clipboard_ctx.set_contents(app_state.text_area.lines().join("\n"));
+                    }
+                    'v' => {
+                        let mut clipboard_ctx = ClipboardContext::new().unwrap();
+                        let content = clipboard_ctx.get_contents().unwrap();
+                        app_state.text_area = TextArea::new(
+                            content
+                                .split("\n")
+                                .map(|substr| String::from(substr))
+                                .collect(),
+                        )
                     }
                     _ => {}
                 }
