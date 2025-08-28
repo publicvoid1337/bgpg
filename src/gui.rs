@@ -3,12 +3,13 @@ use gpgme::{Context, Protocol};
 use ratatui::{
     crossterm::event::{self, Event, KeyEvent},
     layout::{
-        Constraint::{Fill, Percentage},
+        Constraint::{self, Fill, Percentage},
         Layout,
     },
     style::{Color, Modifier, Style, Stylize},
+    symbols::line::VERTICAL,
     text::{Span, ToSpan},
-    widgets::{Block, Borders, List, ListItem, Paragraph, Widget},
+    widgets::{Block, BorderType, Borders, List, ListItem, Paragraph, Widget},
     DefaultTerminal, Frame,
 };
 
@@ -110,9 +111,10 @@ fn handle_key_selection(key: KeyEvent, app_state: &mut AppState) -> bool {
 }
 
 fn render(frame: &mut Frame, app_state: &mut AppState) {
-    let [text_field_area, misc_area] = Layout::vertical([Percentage(70), Fill(1)])
-        .margin(1)
-        .areas(frame.area());
+    let [text_field_area, selection_area, info_text_area] =
+        Layout::vertical([Percentage(70), Percentage(25), Fill(1)])
+            .margin(1)
+            .areas(frame.area());
     app_state.text_area_width = text_field_area.width;
 
     let text_area_border_color = if app_state.current_focus == Focus::TextArea {
@@ -129,10 +131,24 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
         .text_area
         .render(text_field_area, frame.buffer_mut());
 
-    Paragraph::new("t - focus terminal, d - decrypt, v - verify")
-        .render(misc_area, frame.buffer_mut());
+    Paragraph::new("t - focus terminal, d - decrypt, v - verify, e - encrypt")
+        .alignment(ratatui::layout::Alignment::Center)
+        .render(info_text_area, frame.buffer_mut());
 
     if let Some(secret_keys) = &app_state.secret_key_list {
+        if app_state.current_focus != Focus::KeySelection {
+            return;
+        }
+
+        Block::bordered()
+            .border_type(BorderType::Rounded)
+            .border_style(Color::Yellow)
+            .render(selection_area, frame.buffer_mut());
+
+        let [inner_area] = Layout::vertical([Constraint::Fill(1)])
+            .margin(1)
+            .areas(selection_area);
+
         let selection_list = List::new(secret_keys.iter().map(|key| {
             let value = if key.selected {
                 Span::styled(
@@ -146,6 +162,6 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
         }))
         .highlight_symbol("> ");
 
-        frame.render_stateful_widget(selection_list, misc_area, &mut app_state.list_state);
+        frame.render_stateful_widget(selection_list, inner_area, &mut app_state.list_state);
     }
 }
