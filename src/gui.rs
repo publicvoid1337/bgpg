@@ -19,7 +19,7 @@ use tui_textarea::TextArea;
 
 use crate::{
     gpgme_backend::{decrypt, encrypt, init_secret_keys, verify},
-    AppState, Focus,
+    AppState, Focus, Message, MessageType,
 };
 
 pub fn gui_run(mut terminal: DefaultTerminal, mut app_state: AppState) -> Result<()> {
@@ -129,7 +129,10 @@ fn handle_key_selection(key: KeyEvent, app_state: &mut AppState) -> bool {
         }
         event::KeyCode::Char('f') => {
             if app_state.get_selected_secret_keys().unwrap().len() != 1 {
-                app_state.error_msg = Some(("Select exactly 1 secret key!", SystemTime::now()));
+                app_state.msg = Some(Message::new(
+                    "Select exactly 1 secret key!",
+                    MessageType::Error,
+                ));
                 return false;
             }
             encrypt(app_state);
@@ -211,12 +214,15 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
 
     // Render info text
     let mut info_text_color = Color::White;
-    if let Some((error_text, error_time)) = app_state.error_msg {
-        if SystemTime::now() < error_time.checked_add(Duration::from_secs(2)).unwrap() {
-            info_text = error_text;
-            info_text_color = Color::LightRed;
+    if let Some(msg) = &app_state.msg {
+        if msg.is_valid() {
+            info_text = msg.msg;
+            match msg.msg_type {
+                MessageType::Info => info_text_color = Color::Yellow,
+                MessageType::Error => info_text_color = Color::LightRed,
+            }
         } else {
-            app_state.error_msg = None;
+            app_state.msg = None;
         }
     }
     Paragraph::new(info_text)

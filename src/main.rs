@@ -1,7 +1,7 @@
 mod gpgme_backend;
 mod gui;
 
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use color_eyre::eyre::Result;
 use gpgme::Key;
@@ -17,7 +17,20 @@ struct AppState<'a> {
     current_focus: Focus,
     list_state: ListState,
     secret_key_list: Option<Vec<SelectionKey>>,
-    error_msg: Option<(&'a str, SystemTime)>,
+    msg: Option<Message<'a>>,
+}
+
+#[derive(Debug)]
+struct Message<'a> {
+    msg: &'a str,
+    msg_type: MessageType,
+    time_stamp: SystemTime,
+}
+
+#[derive(Debug)]
+enum MessageType {
+    Info,
+    Error,
 }
 
 impl AppState<'_> {
@@ -32,6 +45,25 @@ impl AppState<'_> {
             return Some(out);
         }
         None
+    }
+}
+
+impl<'a> Message<'a> {
+    fn new(msg: &'a str, msg_type: MessageType) -> Self {
+        Message {
+            msg: msg,
+            msg_type: msg_type,
+            time_stamp: SystemTime::now(),
+        }
+    }
+
+    fn is_valid(&self) -> bool {
+        if let Some(expiration_time) = self.time_stamp.checked_add(Duration::from_secs(2)) {
+            if SystemTime::now() < expiration_time {
+                return true;
+            }
+        }
+        false
     }
 }
 
