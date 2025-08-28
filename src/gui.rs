@@ -112,16 +112,20 @@ fn handle_key_selection(key: KeyEvent, app_state: &mut AppState) -> bool {
 
 fn render(frame: &mut Frame, app_state: &mut AppState) {
     // Custom render configuration depending on current focus
-    let text_area_border_color;
+    let (text_area_border_color, info_text);
     match app_state.current_focus {
         Focus::Main => {
             text_area_border_color = Color::White;
+            info_text =
+                "t - focus terminal, esc - exit application | d - decrypt, v - verify, e - encrypt";
         }
         Focus::TextArea => {
             text_area_border_color = Color::Yellow;
+            info_text = "esc - back to main";
         }
         Focus::KeySelection => {
             text_area_border_color = Color::White;
+            info_text = "esc - back to main, f - confirm selection";
         }
     }
 
@@ -175,7 +179,7 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
     }
 
     // Render info text
-    Paragraph::new("t - focus terminal, d - decrypt, v - verify, e - encrypt")
+    Paragraph::new(info_text)
         .alignment(ratatui::layout::Alignment::Center)
         .render(info_text_area, frame.buffer_mut());
 }
