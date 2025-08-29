@@ -3,6 +3,7 @@ mod gui;
 
 use std::time::{Duration, SystemTime};
 
+use cli_clipboard::{ClipboardContext, ClipboardProvider};
 use color_eyre::eyre::Result;
 use gpgme::Key;
 use ratatui::widgets::ListState;
@@ -10,7 +11,6 @@ use tui_textarea::TextArea;
 
 use crate::gpgme_backend::SelectionKey;
 
-#[derive(Debug, Default)]
 struct AppState<'a> {
     text_area: TextArea<'a>,
     text_area_width: u16,
@@ -18,6 +18,7 @@ struct AppState<'a> {
     list_state: ListState,
     secret_key_list: Option<Vec<SelectionKey>>,
     msg: Message,
+    clipboard_ctx: ClipboardContext,
 }
 
 #[derive(Debug)]
@@ -46,6 +47,26 @@ impl AppState<'_> {
             return Some(out);
         }
         None
+    }
+}
+
+impl<'a> Default for AppState<'a> {
+    fn default() -> Self {
+        Self {
+            text_area: Default::default(),
+            text_area_width: Default::default(),
+            current_focus: Default::default(),
+            list_state: Default::default(),
+            secret_key_list: Default::default(),
+            msg: Default::default(),
+            clipboard_ctx: match ClipboardContext::new() {
+                Ok(ctx) => ctx,
+                Err(e) => {
+                    // Dramatic, maybe just disable clipboard features? TODO
+                    panic!("Couldn't create clipboard context: {}", e.to_string());
+                }
+            },
+        }
     }
 }
 
@@ -102,8 +123,7 @@ fn main() -> Result<()> {
 
     // Setup application
     let terminal = ratatui::init();
-    let mut app_state = AppState::default();
-    //app_state.current_focus = Focus::KeySelection;
+    let app_state = AppState::default();
     let result = gui::gui_run(terminal, app_state);
 
     ratatui::restore();

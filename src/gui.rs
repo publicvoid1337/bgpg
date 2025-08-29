@@ -1,21 +1,15 @@
-use std::{
-    error::Error,
-    fmt::format,
-    time::{Duration, SystemTime},
-};
+use std::{error::Error, time::Duration};
 
 use cli_clipboard::{ClipboardContext, ClipboardProvider};
-use color_eyre::{eyre::Result, owo_colors::OwoColorize};
-use gpgme::{Context, Protocol};
+use color_eyre::eyre::Result;
 use ratatui::{
     crossterm::event::{self, poll, Event, KeyEvent, KeyModifiers},
     layout::{
         Constraint::{self, Fill, Percentage},
-        Layout, Rect,
+        Layout,
     },
     style::{Color, Modifier, Style, Stylize},
-    symbols::line::VERTICAL,
-    text::{Span, ToSpan},
+    text::Span,
     widgets::{Block, BorderType, Borders, List, ListItem, Paragraph, Widget},
     DefaultTerminal, Frame,
 };
@@ -143,8 +137,10 @@ fn handle_key_text_field(key: KeyEvent, app_state: &mut AppState) -> bool {
 
 //Buggy af
 fn copy_to_clipboard(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
-    let mut clipboard_ctx = ClipboardContext::new()?;
-    clipboard_ctx.set_contents(app_state.text_area.lines().join("\n"))
+    app_state
+        .clipboard_ctx
+        .set_contents(app_state.text_area.lines().join("\n"))?;
+    Ok(())
 }
 
 fn paste_from_clipboard(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
