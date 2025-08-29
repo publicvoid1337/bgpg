@@ -16,7 +16,7 @@ use ratatui::{
 use tui_textarea::TextArea;
 
 use crate::{
-    gpgme_backend::{decrypt, encrypt, init_secret_keys, verify},
+    gpgme_backend::{clear_sign, decrypt, encrypt, verify},
     AppState, Focus, Message, MessageType,
 };
 
@@ -58,7 +58,9 @@ fn handle_key_main(key: KeyEvent, app_state: &mut AppState) -> bool {
             return true;
         }
         event::KeyCode::Char(c) => match c {
+            // focus text area
             't' => app_state.current_focus = Focus::TextArea,
+            // decrypt
             'd' => match decrypt(app_state) {
                 Ok(_) => {
                     app_state.msg = Message::success_from("Successfully decrypted message.");
@@ -68,6 +70,7 @@ fn handle_key_main(key: KeyEvent, app_state: &mut AppState) -> bool {
                         Message::error_from("Couldn't decrypt message", Some(e.to_string()));
                 }
             },
+            // verify
             'v' => match verify(app_state) {
                 Ok(_) => {
                     app_state.msg = Message::success_from("Successfully verified message.");
@@ -77,18 +80,19 @@ fn handle_key_main(key: KeyEvent, app_state: &mut AppState) -> bool {
                         Message::error_from("Couldn't verify message", Some(e.to_string()));
                 }
             },
+            // encrypt
             'e' => {
-                let key_list = match init_secret_keys() {
-                    Ok(res) => res,
-                    Err(e) => {
-                        app_state.msg =
-                            Message::error_from("Couldn't load secret keys", Some(e.to_string()));
-                        return false;
-                    }
-                };
-                app_state.secret_key_list = Some(key_list);
                 app_state.current_focus = Focus::KeySelection;
             }
+            's' => match clear_sign(app_state) {
+                Ok(_) => {
+                    app_state.msg = Message::success_from("Successfully signed message.");
+                }
+                Err(e) => {
+                    app_state.msg =
+                        Message::error_from("Couldn't sign message", Some(e.to_string()));
+                }
+            },
             _ => {}
         },
         _ => {}
@@ -168,29 +172,14 @@ fn handle_key_selection(key: KeyEvent, app_state: &mut AppState) -> bool {
         }
         event::KeyCode::Enter => {
             if let Some(index) = app_state.list_state.selected() {
-                if let Some(key) = match app_state.secret_key_list.as_mut() {
-                    Some(res) => res,
-                    None => {
-                        // Invalid state: no secret key list in key selection
-                        return true;
-                    }
-                }
-                .get_mut(index)
-                {
+                if let Some(key) = app_state.secret_key_list.get_mut(index) {
                     key.selected = !key.selected;
                 }
             }
         }
         event::KeyCode::Char('f') => {
             // This wouldn't be enough if app were to support message signing, but OK for now
-            let keys = match app_state.get_selected_secret_keys() {
-                Some(keys) => keys,
-                None => {
-                    // Invalid state: no secret key list in key selection
-                    return true;
-                }
-            };
-            if keys.len() < 1 {
+            if app_state.get_selected_secret_keys().len() < 1 {
                 app_state.msg = Message::error_from("Select at least 1 secret key!", None);
                 return false;
             }
@@ -219,7 +208,7 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
         Focus::Main => {
             text_area_border_color = Color::White;
             info_text = String::from(
-                "t - focus terminal, esc - exit application | d - decrypt, v - verify, e - encrypt",
+                "t - focus terminal, esc - exit application | d - decrypt, v - verify, e - encrypt, s - clearsign",
             );
         }
         Focus::TextArea => {
@@ -264,13 +253,7 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
             .render(selection_area, frame.buffer_mut());
 
         // Render key list
-        let secret_keys = match app_state.secret_key_list.as_ref() {
-            Some(keys) => keys,
-            None => {
-                // Invalid state: no secret key list in key selection
-                return;
-            }
-        };
+        let secret_keys = &app_state.secret_key_list;
         let selection_list = List::new(secret_keys.iter().map(|key| {
             let value = if key.selected {
                 Span::styled(

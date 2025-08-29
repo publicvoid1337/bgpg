@@ -9,14 +9,14 @@ use gpgme::Key;
 use ratatui::widgets::ListState;
 use tui_textarea::TextArea;
 
-use crate::gpgme_backend::SelectionKey;
+use crate::gpgme_backend::{init_secret_keys, SelectionKey};
 
 struct AppState<'a> {
     text_area: TextArea<'a>,
     text_area_width: u16,
     current_focus: Focus,
     list_state: ListState,
-    secret_key_list: Option<Vec<SelectionKey>>,
+    secret_key_list: Vec<SelectionKey>,
     msg: Message,
     clipboard_ctx: ClipboardContext,
 }
@@ -36,17 +36,14 @@ enum MessageType {
 }
 
 impl AppState<'_> {
-    fn get_selected_secret_keys(&self) -> Option<Vec<&Key>> {
-        if let Some(keys) = &self.secret_key_list {
-            let mut out: Vec<&Key> = Vec::new();
-            for key in keys {
-                if key.selected {
-                    out.push(&key.key);
-                }
+    fn get_selected_secret_keys(&self) -> Vec<&Key> {
+        let mut out: Vec<&Key> = Vec::new();
+        for key in &self.secret_key_list {
+            if key.selected {
+                out.push(&key.key);
             }
-            return Some(out);
         }
-        None
+        out
     }
 }
 
@@ -57,7 +54,13 @@ impl<'a> Default for AppState<'a> {
             text_area_width: Default::default(),
             current_focus: Default::default(),
             list_state: Default::default(),
-            secret_key_list: Default::default(),
+            secret_key_list: match init_secret_keys() {
+                Ok(keys) => keys,
+                Err(e) => {
+                    // TODO
+                    panic!("Couldn't retrieve secret keys: {}", e.to_string());
+                }
+            },
             msg: Default::default(),
             clipboard_ctx: match ClipboardContext::new() {
                 Ok(ctx) => ctx,
