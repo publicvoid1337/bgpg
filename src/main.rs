@@ -17,18 +17,19 @@ struct AppState<'a> {
     current_focus: Focus,
     list_state: ListState,
     secret_key_list: Option<Vec<SelectionKey>>,
-    msg: Option<Message<'a>>,
+    msg: Message,
 }
 
 #[derive(Debug)]
-struct Message<'a> {
-    msg: &'a str,
+struct Message {
+    msg: String,
     msg_type: MessageType,
     time_stamp: SystemTime,
 }
 
 #[derive(Debug)]
 enum MessageType {
+    Success,
     Info,
     Error,
 }
@@ -48,12 +49,23 @@ impl AppState<'_> {
     }
 }
 
-impl<'a> Message<'a> {
-    fn new(msg: &'a str, msg_type: MessageType) -> Self {
+impl<'a> Message {
+    fn new(msg: String, msg_type: MessageType) -> Self {
         Message {
             msg: msg,
             msg_type: msg_type,
             time_stamp: SystemTime::now(),
+        }
+    }
+
+    fn success_from(msg: &str) -> Self {
+        Message::new(String::from(msg), MessageType::Success)
+    }
+
+    fn error_from(msg: &str, err: Option<String>) -> Self {
+        match err {
+            Some(e) => Message::new(format!("{}: {}", msg, e), MessageType::Error),
+            None => Message::new(String::from(msg), MessageType::Error),
         }
     }
 
@@ -64,6 +76,16 @@ impl<'a> Message<'a> {
             }
         }
         false
+    }
+}
+
+impl Default for Message {
+    fn default() -> Self {
+        Self {
+            msg: Default::default(),
+            msg_type: MessageType::Info,
+            time_stamp: SystemTime::UNIX_EPOCH,
+        }
     }
 }
 
@@ -81,6 +103,7 @@ fn main() -> Result<()> {
     // Setup application
     let terminal = ratatui::init();
     let mut app_state = AppState::default();
+    //app_state.current_focus = Focus::KeySelection;
     let result = gui::gui_run(terminal, app_state);
 
     ratatui::restore();

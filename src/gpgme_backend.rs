@@ -1,4 +1,4 @@
-use std::error::Error;
+use std::{error::Error, str::from_utf8};
 
 use gpgme::{Context, Data, Key, Protocol};
 use tui_textarea::TextArea;
@@ -14,13 +14,18 @@ pub struct SelectionKey {
 impl ToString for SelectionKey {
     fn to_string(&self) -> String {
         // assumes key only has one user + unsafe
-        let user = self.key.user_ids().next().unwrap();
+        let user = match self.key.user_ids().next() {
+            Some(id) => id,
+            None => {
+                return String::from("Couldn't retrieve user information from key!");
+            }
+        };
 
         format!(
             "{} {} [{}]",
             user.name().unwrap_or("(no name)"),
             user.email().unwrap_or("(no email)"),
-            self.key.fingerprint().unwrap()
+            self.key.fingerprint().unwrap_or("(no fingerprint)")
         )
     }
 }
@@ -81,7 +86,7 @@ pub fn encrypt(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
             app_state.text_area = TextArea::from(
                 cipher
                     .chunks((app_state.text_area_width - 4).into())
-                    .map(|chunk| std::str::from_utf8(chunk).unwrap())
+                    .map(|chunk| from_utf8(chunk).unwrap())
                     .collect::<Vec<_>>(),
             );
 
