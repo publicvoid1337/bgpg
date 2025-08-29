@@ -190,8 +190,8 @@ fn handle_key_selection(key: KeyEvent, app_state: &mut AppState) -> bool {
                     return true;
                 }
             };
-            if keys.len() != 1 {
-                app_state.msg = Message::error_from("Select exactly 1 secret key!", None);
+            if keys.len() < 1 {
+                app_state.msg = Message::error_from("Select at least 1 secret key!", None);
                 return false;
             }
 
