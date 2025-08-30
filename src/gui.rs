@@ -142,7 +142,6 @@ fn handle_key_text_field(key: KeyEvent, app_state: &mut AppState) -> bool {
     false
 }
 
-//Buggy af
 fn copy_to_clipboard(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
     app_state
         .clipboard_ctx
@@ -153,12 +152,7 @@ fn copy_to_clipboard(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
 fn paste_from_clipboard(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
     let mut clipboard_ctx = ClipboardContext::new()?;
     let content = clipboard_ctx.get_contents()?;
-    app_state.text_area = TextArea::new(
-        content
-            .split("\n")
-            .map(|substr| String::from(substr))
-            .collect(),
-    );
+    app_state.text_area.insert_str(content);
     Ok(())
 }
 
