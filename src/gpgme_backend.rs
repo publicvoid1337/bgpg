@@ -82,12 +82,9 @@ pub fn encrypt(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
     let mut cipher = Vec::new();
 
     ctx.encrypt(recipients, plain, &mut cipher)?;
-    app_state.text_area = TextArea::from(
-        cipher
-            .chunks((app_state.text_area_width - 4).into())
-            .map(|chunk| from_utf8(chunk).unwrap())
-            .collect::<Vec<_>>(),
-    );
+
+    let data = String::from_utf8_lossy(&cipher);
+    app_state.text_area = TextArea::from(format_experimental(data.to_string()));
 
     Ok(())
 }
@@ -101,7 +98,58 @@ pub fn clear_sign(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
 
     ctx.sign(gpgme::SignMode::Clear, text, &mut signed)?;
 
-    app_state.text_area = TextArea::from([String::from_utf8_lossy(&signed)]);
+    let data = String::from_utf8_lossy(&signed);
+    app_state.text_area = TextArea::from(format_experimental(data.to_string()));
 
     Ok(())
+}
+
+fn format_experimental(str: String) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+
+    let mut prev: Option<char> = None;
+    let mut substr = String::new();
+
+    let mut block = true;
+    let mut closing = false;
+    let mut nl_counter: u8 = 0;
+
+    for curr in str.chars() {
+        if (curr == '-') & !block {
+            out.push(substr);
+            substr = String::new();
+
+            block = true;
+            nl_counter = 0;
+        }
+
+        if let Some(prev) = prev {
+            if (prev == '-') & (curr != '-') {
+                if closing {
+                    out.push(substr);
+                    substr = String::new();
+
+                    closing = false;
+                    block = false;
+                    nl_counter = 0;
+                } else {
+                    closing = true
+                }
+            }
+        }
+
+        if nl_counter == 76 {
+            out.push(substr);
+            substr = String::new();
+
+            nl_counter = 0;
+        }
+
+        substr.push(curr);
+        prev = Some(curr);
+        nl_counter += 1;
+    }
+    out.push(substr);
+
+    out
 }

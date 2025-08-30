@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use cli_clipboard::{ClipboardContext, ClipboardProvider};
 use color_eyre::eyre::Result;
-use gpgme::Key;
+use gpgme::{Context, Key};
 use ratatui::widgets::ListState;
 use tui_textarea::TextArea;
 
@@ -126,7 +126,9 @@ fn main() -> Result<()> {
 
     // Setup application
     let terminal = ratatui::init();
+
     let app_state = AppState::default();
+
     let result = gui::gui_run(terminal, app_state);
 
     ratatui::restore();
