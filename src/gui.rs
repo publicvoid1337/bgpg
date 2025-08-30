@@ -129,6 +129,9 @@ fn handle_key_text_field(key: KeyEvent, app_state: &mut AppState) -> bool {
                             );
                         }
                     },
+                    'd' => {
+                        app_state.text_area = TextArea::default();
+                    }
                     _ => {}
                 }
             }
@@ -213,7 +216,7 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
         }
         Focus::TextArea => {
             text_area_border_color = Color::Yellow;
-            info_text = String::from("esc - back to main");
+            info_text = String::from("esc - back to main | Ctrl + c - copy, v - paste, d - delete");
         }
         Focus::KeySelection => {
             text_area_border_color = Color::White;
