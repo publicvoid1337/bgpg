@@ -1,7 +1,7 @@
 use std::{error::Error, time::Duration};
 
 use cli_clipboard::{ClipboardContext, ClipboardProvider};
-use color_eyre::eyre::Result;
+use color_eyre::{eyre::Result, owo_colors::OwoColorize};
 use ratatui::{
     crossterm::event::{self, poll, Event, KeyEvent, KeyModifiers},
     layout::{
@@ -9,8 +9,11 @@ use ratatui::{
         Layout,
     },
     style::{Color, Modifier, Style, Stylize},
-    text::Span,
-    widgets::{Block, BorderType, Borders, List, ListItem, Paragraph, Widget},
+    text::{self, Span},
+    widgets::{
+        Block, BorderType, Borders, List, ListItem, Paragraph, Scrollbar, ScrollbarOrientation,
+        ScrollbarState, StatefulWidget, Widget,
+    },
     DefaultTerminal, Frame,
 };
 use tui_textarea::TextArea;
@@ -224,18 +227,33 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
             .margin(1)
             .areas(frame.area());
 
-    // rework?
-    app_state.text_area_width = text_field_area.width;
+    let [text_area, scrollbar_area] = Layout::horizontal([Percentage(98), Fill(1)])
+        .margin(1)
+        .areas(text_field_area);
 
     // Render text area
-    app_state.text_area.set_block(
+    Block::bordered()
+        .border_type(BorderType::Rounded)
+        .borders(Borders::ALL)
+        .border_style(text_area_border_color)
+        .render(text_field_area, frame.buffer_mut());
+
+    /*    app_state.text_area.set_block(
         Block::default()
             .borders(Borders::ALL)
             .border_style(text_area_border_color),
-    );
-    app_state
-        .text_area
-        .render(text_field_area, frame.buffer_mut());
+    ); */
+
+    app_state.text_area.render(text_area, frame.buffer_mut());
+
+    // Render scrollbar
+    let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+        .begin_symbol(Some("↑"))
+        .end_symbol(Some("↓"))
+        .style(Color::Gray);
+    let mut scrollbar_state = ScrollbarState::new(app_state.text_area.lines().len())
+        .position(app_state.text_area.cursor().0);
+    frame.render_stateful_widget(scrollbar, scrollbar_area, &mut scrollbar_state);
 
     // Render selection area
     if app_state.current_focus == Focus::KeySelection {

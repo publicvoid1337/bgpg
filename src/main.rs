@@ -13,7 +13,6 @@ use crate::gpgme_backend::{init_secret_keys, SelectionKey};
 
 struct AppState<'a> {
     text_area: TextArea<'a>,
-    text_area_width: u16,
     current_focus: Focus,
     list_state: ListState,
     secret_key_list: Vec<SelectionKey>,
@@ -51,7 +50,6 @@ impl<'a> Default for AppState<'a> {
     fn default() -> Self {
         Self {
             text_area: Default::default(),
-            text_area_width: Default::default(),
             current_focus: Default::default(),
             list_state: Default::default(),
             secret_key_list: match init_secret_keys() {
