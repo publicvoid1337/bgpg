@@ -1,5 +1,7 @@
+mod event_handler;
 mod gpgme_backend;
-mod gui;
+mod hooks;
+mod rendering;
 
 use core::str;
 use std::time::{Duration, SystemTime};
@@ -144,14 +146,24 @@ impl Default for AppConfig {
 fn main() -> Result<()> {
     color_eyre::install()?;
 
-    // Setup application
-    let terminal = ratatui::init();
+    // setup application
+    let mut terminal = ratatui::init();
+    let mut app_state = AppState::default();
+    let mut app_config = AppConfig::default();
 
-    let app_state = AppState::default();
-    let app_config = AppConfig::default();
+    // main loop
+    loop {
+        // render frame
+        terminal.draw(|frame| rendering::render(frame, &mut app_state))?;
 
-    let result = gui::gui_run(terminal, app_state, app_config);
+        // handle key events
+        let break_condition = event_handler::handle_key(&mut app_state, &mut app_config)?;
+        if break_condition {
+            break;
+        }
+    }
 
+    // app shutdown, restore terminal
     ratatui::restore();
-    result
+    Ok(())
 }

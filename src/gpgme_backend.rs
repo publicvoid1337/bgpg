@@ -1,6 +1,5 @@
-use std::{error::Error, str::from_utf8};
+use std::error::Error;
 
-use color_eyre::owo_colors::OwoColorize;
 use gpgme::{Context, Data, Key, Protocol};
 use tui_textarea::TextArea;
 
