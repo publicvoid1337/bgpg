@@ -1,4 +1,8 @@
-use std::{error::Error, time::Duration};
+use std::{
+    cmp::{max, min},
+    error::Error,
+    time::Duration,
+};
 
 use cli_clipboard::{ClipboardContext, ClipboardProvider};
 use color_eyre::{eyre::Result, owo_colors::OwoColorize};
@@ -20,10 +24,14 @@ use tui_textarea::TextArea;
 
 use crate::{
     gpgme_backend::{clear_sign, decrypt, encrypt, verify},
-    AppState, Focus, Message, MessageType,
+    AppConfig, AppState, Focus, Message, MessageType,
 };
 
-pub fn gui_run(mut terminal: DefaultTerminal, mut app_state: AppState) -> Result<()> {
+pub fn gui_run(
+    mut terminal: DefaultTerminal,
+    mut app_state: AppState,
+    mut app_config: AppConfig,
+) -> Result<()> {
     loop {
         //Rendering
         terminal.draw(|frame| render(frame, &mut app_state))?;
@@ -34,17 +42,17 @@ pub fn gui_run(mut terminal: DefaultTerminal, mut app_state: AppState) -> Result
             if let Event::Key(key) = event::read()? {
                 match app_state.current_focus {
                     Focus::Main => {
-                        if handle_key_main(key, &mut app_state) {
+                        if handle_key_main(key, &mut app_state, &mut app_config) {
                             break;
                         }
                     }
                     Focus::TextArea => {
-                        if handle_key_text_field(key, &mut app_state) {
+                        if handle_key_text_field(key, &mut app_state, &mut app_config) {
                             app_state.current_focus = Focus::Main;
                         }
                     }
                     Focus::KeySelection => {
-                        if handle_key_selection(key, &mut app_state) {
+                        if handle_key_selection(key, &mut app_state, &mut app_config) {
                             app_state.current_focus = Focus::Main;
                         }
                     }
@@ -55,7 +63,7 @@ pub fn gui_run(mut terminal: DefaultTerminal, mut app_state: AppState) -> Result
     Ok(())
 }
 
-fn handle_key_main(key: KeyEvent, app_state: &mut AppState) -> bool {
+fn handle_key_main(key: KeyEvent, app_state: &mut AppState, app_config: &mut AppConfig) -> bool {
     match key.code {
         event::KeyCode::Esc => {
             return true;
@@ -64,7 +72,7 @@ fn handle_key_main(key: KeyEvent, app_state: &mut AppState) -> bool {
             // focus text area
             't' => app_state.current_focus = Focus::TextArea,
             // decrypt
-            'd' => match decrypt(app_state) {
+            'd' => match decrypt(app_state, app_config) {
                 Ok(_) => {
                     app_state.msg = Message::success_from("Successfully decrypted message.");
                 }
@@ -74,7 +82,7 @@ fn handle_key_main(key: KeyEvent, app_state: &mut AppState) -> bool {
                 }
             },
             // verify
-            'v' => match verify(app_state) {
+            'v' => match verify(app_state, app_config) {
                 Ok(_) => {
                     app_state.msg = Message::success_from("Successfully verified message.");
                 }
@@ -87,7 +95,7 @@ fn handle_key_main(key: KeyEvent, app_state: &mut AppState) -> bool {
             'e' => {
                 app_state.current_focus = Focus::KeySelection;
             }
-            's' => match clear_sign(app_state) {
+            's' => match clear_sign(app_state, app_config) {
                 Ok(_) => {
                     app_state.msg = Message::success_from("Successfully signed message.");
                 }
@@ -103,7 +111,11 @@ fn handle_key_main(key: KeyEvent, app_state: &mut AppState) -> bool {
     false
 }
 
-fn handle_key_text_field(key: KeyEvent, app_state: &mut AppState) -> bool {
+fn handle_key_text_field(
+    key: KeyEvent,
+    app_state: &mut AppState,
+    app_config: &mut AppConfig,
+) -> bool {
     match key.code {
         event::KeyCode::Esc => {
             return true;
@@ -111,7 +123,7 @@ fn handle_key_text_field(key: KeyEvent, app_state: &mut AppState) -> bool {
         event::KeyCode::Char(c) => {
             if key.modifiers.contains(KeyModifiers::CONTROL) {
                 match c {
-                    'c' => match copy_to_clipboard(app_state) {
+                    'c' => match copy_to_clipboard(app_state, app_config) {
                         Ok(_) => {
                             app_state.msg =
                                 Message::success_from("Successfully copied to clipboard.");
@@ -123,7 +135,7 @@ fn handle_key_text_field(key: KeyEvent, app_state: &mut AppState) -> bool {
                             );
                         }
                     },
-                    'v' => match paste_from_clipboard(app_state) {
+                    'v' => match paste_from_clipboard(app_state, app_config) {
                         Ok(_) => {}
                         Err(e) => {
                             app_state.msg = Message::error_from(
@@ -145,21 +157,30 @@ fn handle_key_text_field(key: KeyEvent, app_state: &mut AppState) -> bool {
     false
 }
 
-fn copy_to_clipboard(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
-    app_state
+fn copy_to_clipboard(
+    app_state: &mut AppState,
+    app_config: &mut AppConfig,
+) -> Result<(), Box<dyn Error>> {
+    app_config
         .clipboard_ctx
         .set_contents(app_state.text_area.lines().join("\n"))?;
     Ok(())
 }
 
-fn paste_from_clipboard(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
-    let mut clipboard_ctx = ClipboardContext::new()?;
-    let content = clipboard_ctx.get_contents()?;
+fn paste_from_clipboard(
+    app_state: &mut AppState,
+    app_config: &mut AppConfig,
+) -> Result<(), Box<dyn Error>> {
+    let content = app_config.clipboard_ctx.get_contents()?;
     app_state.text_area.insert_str(content);
     Ok(())
 }
 
-fn handle_key_selection(key: KeyEvent, app_state: &mut AppState) -> bool {
+fn handle_key_selection(
+    key: KeyEvent,
+    app_state: &mut AppState,
+    app_config: &mut AppConfig,
+) -> bool {
     match key.code {
         event::KeyCode::Esc => {
             return true;
@@ -184,7 +205,7 @@ fn handle_key_selection(key: KeyEvent, app_state: &mut AppState) -> bool {
                 return false;
             }
 
-            match encrypt(app_state) {
+            match encrypt(app_state, app_config) {
                 Ok(_) => {
                     app_state.msg = Message::success_from("Successfully encrypted message.");
                 }
@@ -238,12 +259,6 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
         .border_style(text_area_border_color)
         .render(text_field_area, frame.buffer_mut());
 
-    /*    app_state.text_area.set_block(
-        Block::default()
-            .borders(Borders::ALL)
-            .border_style(text_area_border_color),
-    ); */
-
     app_state.text_area.render(text_area, frame.buffer_mut());
 
     // Render scrollbar
@@ -251,8 +266,25 @@ fn render(frame: &mut Frame, app_state: &mut AppState) {
         .begin_symbol(Some("↑"))
         .end_symbol(Some("↓"))
         .style(Color::Gray);
-    let mut scrollbar_state = ScrollbarState::new(app_state.text_area.lines().len())
-        .position(app_state.text_area.cursor().0);
+
+    let x: u16 = text_area.height;
+    let mut scrollbar_state = ScrollbarState::new(
+        app_state
+            .text_area
+            .lines()
+            .len()
+            .checked_sub(usize::from(x))
+            .unwrap_or(0),
+    )
+    .position(
+        app_state
+            .text_area
+            .cursor()
+            .0
+            .checked_sub(usize::from(x))
+            .unwrap_or(0),
+    );
+
     frame.render_stateful_widget(scrollbar, scrollbar_area, &mut scrollbar_state);
 
     // Render selection area

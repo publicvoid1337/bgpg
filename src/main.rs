@@ -1,6 +1,7 @@
 mod gpgme_backend;
 mod gui;
 
+use core::str;
 use std::time::{Duration, SystemTime};
 
 use cli_clipboard::{ClipboardContext, ClipboardProvider};
@@ -17,7 +18,6 @@ struct AppState<'a> {
     list_state: ListState,
     secret_key_list: Vec<SelectionKey>,
     msg: Message,
-    clipboard_ctx: ClipboardContext,
 }
 
 #[derive(Debug)]
@@ -60,13 +60,6 @@ impl<'a> Default for AppState<'a> {
                 }
             },
             msg: Default::default(),
-            clipboard_ctx: match ClipboardContext::new() {
-                Ok(ctx) => ctx,
-                Err(e) => {
-                    // Dramatic, maybe just disable clipboard features? TODO
-                    panic!("Couldn't create clipboard context: {}", e.to_string());
-                }
-            },
         }
     }
 }
@@ -119,6 +112,35 @@ enum Focus {
     KeySelection,
 }
 
+struct AppConfig {
+    gpg_ctx: Context,
+    clipboard_ctx: ClipboardContext,
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            gpg_ctx: match Context::from_protocol(gpgme::Protocol::OpenPgp) {
+                Ok(mut ctx) => {
+                    ctx.set_armor(true);
+                    ctx
+                }
+                Err(e) => {
+                    // TODO, feature lock
+                    panic!("Couldn't create clipboard context: {}", e.to_string());
+                }
+            },
+            clipboard_ctx: match ClipboardContext::new() {
+                Ok(ctx) => ctx,
+                Err(e) => {
+                    // Dramatic, maybe just disable clipboard features? TODO
+                    panic!("Couldn't create clipboard context: {}", e.to_string());
+                }
+            },
+        }
+    }
+}
+
 fn main() -> Result<()> {
     color_eyre::install()?;
 
@@ -126,8 +148,9 @@ fn main() -> Result<()> {
     let terminal = ratatui::init();
 
     let app_state = AppState::default();
+    let app_config = AppConfig::default();
 
-    let result = gui::gui_run(terminal, app_state);
+    let result = gui::gui_run(terminal, app_state, app_config);
 
     ratatui::restore();
     result

@@ -1,9 +1,10 @@
 use std::{error::Error, str::from_utf8};
 
+use color_eyre::owo_colors::OwoColorize;
 use gpgme::{Context, Data, Key, Protocol};
 use tui_textarea::TextArea;
 
-use crate::AppState;
+use crate::{AppConfig, AppState};
 
 #[derive(Debug)]
 pub struct SelectionKey {
@@ -45,57 +46,50 @@ pub fn init_secret_keys() -> Result<Vec<SelectionKey>, Box<dyn Error>> {
     Ok(out)
 }
 
-pub fn decrypt(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
-    let mut ctx = Context::from_protocol(Protocol::OpenPgp)?;
-    ctx.set_armor(true);
-
+pub fn decrypt(app_state: &mut AppState, app_config: &mut AppConfig) -> Result<(), Box<dyn Error>> {
     let cipher = Data::from_bytes(app_state.text_area.lines().join("\n"))?;
     let mut plain = Vec::new();
 
-    ctx.decrypt(cipher, &mut plain)?;
+    app_config.gpg_ctx.decrypt(cipher, &mut plain)?;
 
     app_state.text_area = TextArea::from(String::from_utf8_lossy(&plain).split("\n"));
 
     Ok(())
 }
 
-pub fn verify(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
-    let mut ctx = Context::from_protocol(Protocol::OpenPgp)?;
-    ctx.set_armor(true);
-
+pub fn verify(app_state: &mut AppState, app_config: &mut AppConfig) -> Result<(), Box<dyn Error>> {
     let cipher = Data::from_bytes(app_state.text_area.lines().join("\n"))?;
     let mut plain = Vec::new();
 
-    ctx.verify_opaque(cipher, &mut plain)?;
+    app_config.gpg_ctx.verify_opaque(cipher, &mut plain)?;
 
     app_state.text_area = TextArea::from(String::from_utf8_lossy(&plain).split("\n"));
 
     Ok(())
 }
 
-pub fn encrypt(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
-    let mut ctx = Context::from_protocol(Protocol::OpenPgp)?;
-    ctx.set_armor(true);
-
+pub fn encrypt(app_state: &mut AppState, app_config: &mut AppConfig) -> Result<(), Box<dyn Error>> {
     let recipients = app_state.get_selected_secret_keys();
     let plain = Data::from_bytes(app_state.text_area.lines().join("\n"))?;
     let mut cipher = Vec::new();
 
-    ctx.encrypt(recipients, plain, &mut cipher)?;
+    app_config.gpg_ctx.encrypt(recipients, plain, &mut cipher)?;
 
     app_state.text_area = TextArea::from(String::from_utf8_lossy(&cipher).split("\n"));
 
     Ok(())
 }
 
-pub fn clear_sign(app_state: &mut AppState) -> Result<(), Box<dyn Error>> {
-    let mut ctx = Context::from_protocol(Protocol::OpenPgp)?;
-    ctx.set_armor(true);
-
+pub fn clear_sign(
+    app_state: &mut AppState,
+    app_config: &mut AppConfig,
+) -> Result<(), Box<dyn Error>> {
     let text = Data::from_bytes(app_state.text_area.lines().join("\n"))?;
     let mut signed = Vec::new();
 
-    ctx.sign(gpgme::SignMode::Clear, text, &mut signed)?;
+    app_config
+        .gpg_ctx
+        .sign(gpgme::SignMode::Clear, text, &mut signed)?;
 
     app_state.text_area = TextArea::from(String::from_utf8_lossy(&signed).split("\n"));
 
