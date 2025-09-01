@@ -61,24 +61,8 @@ pub fn render(frame: &mut Frame, app_state: &mut AppState) {
         .begin_symbol(Some("↑"))
         .end_symbol(Some("↓"))
         .style(Color::Gray);
-
-    let x: u16 = text_area.height;
-    let mut scrollbar_state = ScrollbarState::new(
-        app_state
-            .text_area
-            .lines()
-            .len()
-            .checked_sub(usize::from(x))
-            .unwrap_or(0),
-    )
-    .position(
-        app_state
-            .text_area
-            .cursor()
-            .0
-            .checked_sub(usize::from(x))
-            .unwrap_or(0),
-    );
+    let mut scrollbar_state = ScrollbarState::new(app_state.text_area.lines().len())
+        .position(app_state.text_area.cursor().0);
 
     frame.render_stateful_widget(scrollbar, scrollbar_area, &mut scrollbar_state);
 
