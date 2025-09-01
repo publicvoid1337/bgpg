@@ -6,8 +6,8 @@ use tui_textarea::TextArea;
 
 use crate::{
     hooks::{
-        clear_sign_h, copy_to_clipboard, decrypt_h, encrypt_callback, paste_from_clipboard,
-        verify_h,
+        clear_sign_h, copy_to_clipboard, decrypt_h, encrypt_callback, import_key_h,
+        paste_from_clipboard, verify_h,
     },
     AppConfig, AppState, Focus, Message,
 };
@@ -47,6 +47,8 @@ fn handle_key_main(key: KeyEvent, app_state: &mut AppState, app_config: &mut App
             'e' => app_state.current_focus = Focus::KeySelection,
             // clear sign
             's' => clear_sign_h(app_state, app_config),
+            //import key
+            'i' => import_key_h(app_state, app_config),
             _ => {}
         },
         _ => {}

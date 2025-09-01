@@ -94,3 +94,12 @@ pub fn clear_sign(
 
     Ok(())
 }
+
+pub fn import_key(
+    app_state: &mut AppState,
+    app_config: &mut AppConfig,
+) -> Result<(), Box<dyn Error>> {
+    let key = Data::from_bytes(app_state.text_area.lines().join("\n"))?;
+    app_config.gpg_ctx.import(key)?;
+    Ok(())
+}

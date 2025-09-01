@@ -24,7 +24,7 @@ pub fn render(frame: &mut Frame, app_state: &mut AppState) {
         Focus::Main => {
             text_area_border_color = Color::White;
             info_text = String::from(
-                "t - focus terminal, esc - exit application | d - decrypt, v - verify, e - encrypt, s - clearsign",
+                "t - focus terminal, esc - exit application | d - decrypt, v - verify, e - encrypt, s - clearsign, i - import key",
             );
         }
         Focus::TextArea => {

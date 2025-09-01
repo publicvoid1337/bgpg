@@ -1,7 +1,7 @@
 use cli_clipboard::ClipboardProvider;
 
 use crate::{
-    gpgme_backend::{clear_sign, decrypt, encrypt, verify},
+    gpgme_backend::{clear_sign, decrypt, encrypt, import_key, verify},
     AppConfig, AppState, Message,
 };
 
@@ -11,7 +11,7 @@ pub fn decrypt_h(app_state: &mut AppState, app_config: &mut AppConfig) {
             app_state.msg = Message::success_from("Successfully decrypted message.");
         }
         Err(e) => {
-            Message::error_from("Couldn't decrypt message", Some(e.to_string()));
+            app_state.msg = Message::error_from("Couldn't decrypt message", Some(e.to_string()));
         }
     }
 }
@@ -73,4 +73,15 @@ pub fn paste_from_clipboard(app_state: &mut AppState, app_config: &mut AppConfig
         }
     };
     app_state.text_area.insert_str(content);
+}
+
+pub fn import_key_h(app_state: &mut AppState, app_config: &mut AppConfig) {
+    match import_key(app_state, app_config) {
+        Ok(_) => {
+            app_state.msg = Message::success_from("Key successfully imported.");
+        }
+        Err(e) => {
+            app_state.msg = Message::error_from("Couldn't import key", Some(e.to_string()));
+        }
+    }
 }
